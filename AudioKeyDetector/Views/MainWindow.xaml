@@ -1,0 +1,414 @@
+<Window x:Class="AudioKeyDetector.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
+        xmlns:converters="clr-namespace:AudioKeyDetector.Converters"
+        xmlns:models="clr-namespace:AudioKeyDetector.Models"
+        mc:Ignorable="d"
+        Title="Audio Key Detector"
+        Height="750" Width="1200"
+        MinHeight="550" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        Background="#0F0F17"
+        TextElement.Foreground="{DynamicResource MaterialDesignBody}"
+        TextElement.FontWeight="Regular"
+        TextElement.FontSize="14"
+        FontFamily="{materialDesign:MaterialDesignFont}"
+        AllowDrop="True"
+        Drop="Window_Drop"
+        DragEnter="Window_DragEnter"
+        DragLeave="Window_DragLeave">
+
+    <Window.Resources>
+        <converters:StatusToVisibilityConverter x:Key="StatusToVisibility"/>
+        <converters:ModeToColorConverter x:Key="ModeToColor"/>
+        <converters:ConfidenceToColorConverter x:Key="ConfidenceToColor"/>
+        <converters:ConfidenceToWidthConverter x:Key="ConfidenceToWidth"/>
+        <converters:StatusToBackgroundConverter x:Key="StatusToBackground"/>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+        <converters:CamelotToColorConverter x:Key="CamelotToColor"/>
+        <converters:InverseBoolConverter x:Key="InverseBool"/>
+        
+        <!-- Count to Visibility styles -->
+        <Style x:Key="ShowWhenEmpty" TargetType="Border">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AudioFiles.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        
+        <Style x:Key="HideWhenEmpty" TargetType="Grid">
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AudioFiles.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Analyze Button Style -->
+        <Style x:Key="AnalyzeButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatMidBgButton}">
+            <Setter Property="Background" Value="#7C3AED"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="20,8"/>
+            <Setter Property="Visibility" Value="Visible"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Cancel Button Style -->
+        <Style x:Key="CancelButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialDesignFlatMidBgButton}">
+            <Setter Property="Background" Value="#EF4444"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Padding" Value="20,8"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsProcessing}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <Border Grid.Row="0" Background="#1A1A2E" Padding="24,16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Title and Description -->
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="MusicNote" Width="32" Height="32" 
+                                                  Foreground="#7C3AED" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <TextBlock Text="Audio Key Detector" FontSize="24" FontWeight="SemiBold" 
+                                   Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="Detect musical keys using multiple algorithms" 
+                               Foreground="#9CA3AF" FontSize="13" Margin="44,4,0,0"/>
+                </StackPanel>
+
+                <!-- Action Buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Command="{Binding BrowseFolderCommand}"
+                            Margin="0,0,8,0" Padding="16,8"
+                            BorderBrush="#4B5563" Foreground="#D1D5DB">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FolderOpen" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Add Folder"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignOutlinedButton}"
+                            Command="{Binding BrowseFilesCommand}"
+                            Margin="0,0,8,0" Padding="16,8"
+                            BorderBrush="#4B5563" Foreground="#D1D5DB">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="FileMusicOutline" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Add Files"/>
+                        </StackPanel>
+                    </Button>
+                    
+                    <!-- Analyze Button -->
+                    <Button Style="{StaticResource AnalyzeButtonStyle}"
+                            Command="{Binding AnalyzeAllCommand}"
+                            IsEnabled="{Binding IsProcessing, Converter={StaticResource InverseBool}}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Play" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Analyze All"/>
+                        </StackPanel>
+                    </Button>
+                    
+                    <!-- Cancel Button -->
+                    <Button Style="{StaticResource CancelButtonStyle}"
+                            Command="{Binding CancelAnalysisCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Stop" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="Cancel"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Algorithm Selector Bar -->
+        <Border Grid.Row="1" Background="#151522" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="300"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="Algorithm:" Foreground="#9CA3AF" 
+                           VerticalAlignment="Center" Margin="0,0,12,0" FontWeight="Medium"/>
+                
+                <ComboBox Grid.Column="1" 
+                          ItemsSource="{Binding AvailableAlgorithms}"
+                          SelectedValue="{Binding SelectedAlgorithm}"
+                          SelectedValuePath="Algorithm"
+                          DisplayMemberPath="DisplayName"
+                          Style="{StaticResource MaterialDesignOutlinedComboBox}"
+                          Background="#1A1A2E"
+                          Foreground="White"
+                          materialDesign:HintAssist.Hint="Select Algorithm"
+                          materialDesign:TextFieldAssist.UnderlineBrush="#7C3AED"/>
+
+                <TextBlock Grid.Column="2" 
+                           Text="{Binding SelectedAlgorithm, StringFormat='Using: {0}'}" 
+                           Foreground="#6B7280" FontSize="12" VerticalAlignment="Center" Margin="16,0,0,0"/>
+
+                <Button Grid.Column="3" 
+                        Style="{StaticResource MaterialDesignFlatButton}"
+                        Command="{Binding ReanalyzeAllCommand}"
+                        Foreground="#9CA3AF" Padding="8,4"
+                        ToolTip="Re-analyze all files with selected algorithm">
+                    <StackPanel Orientation="Horizontal">
+                        <materialDesign:PackIcon Kind="Refresh" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                        <TextBlock Text="Re-analyze All"/>
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Main Content -->
+        <Grid Grid.Row="2" Margin="24,16">
+            <!-- Drop Zone (shown when no files) -->
+            <Border x:Name="DropZone" 
+                    Style="{StaticResource ShowWhenEmpty}"
+                    CornerRadius="16"
+                    BorderThickness="2"
+                    Background="#1A1A2E"
+                    BorderBrush="#374151">
+                
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <materialDesign:PackIcon Kind="CloudUpload" Width="64" Height="64" 
+                                              Foreground="#6B7280" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Drop audio files here" FontSize="20" FontWeight="Medium"
+                               Foreground="#9CA3AF" HorizontalAlignment="Center" Margin="0,16,0,8"/>
+                    <TextBlock Text="or use the buttons above to browse" FontSize="14"
+                               Foreground="#6B7280" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Supports: WAV, MP3, FLAC, OGG, AIFF, M4A, WMA" FontSize="12"
+                               Foreground="#4B5563" HorizontalAlignment="Center" Margin="0,24,0,0"/>
+                    
+                    <!-- Algorithm hints -->
+                    <Border Background="#1F1F35" CornerRadius="8" Padding="16" Margin="0,32,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Algorithm Tips:" Foreground="#9CA3AF" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                            <TextBlock Text="• EDM Optimized - Electronic/Dance music" Foreground="#6B7280" FontSize="12"/>
+                            <TextBlock Text="• Ensemble - Most accurate (uses all algorithms)" Foreground="#6B7280" FontSize="12"/>
+                            <TextBlock Text="• Temperley - Pop/Rock music" Foreground="#6B7280" FontSize="12"/>
+                            <TextBlock Text="• Albrecht-Shanahan - Classical music" Foreground="#6B7280" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- File List (shown when files exist) -->
+            <Grid Style="{StaticResource HideWhenEmpty}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- List Header -->
+                <Grid Grid.Row="0" Margin="16,0,16,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="80"/>
+                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="110"/>
+                        <ColumnDefinition Width="70"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="FILE NAME" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Text="KEY" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="CAMELOT" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="MODE" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="4" Text="CONFIDENCE" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="LENGTH" Foreground="#6B7280" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                </Grid>
+
+                <!-- File ListView -->
+                <ListView Grid.Row="1" 
+                          ItemsSource="{Binding AudioFiles}"
+                          SelectedItem="{Binding SelectedFile}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          VirtualizingPanel.IsVirtualizing="True">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource MaterialDesignListBoxItem}">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,2"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate DataType="{x:Type models:AudioFile}">
+                            <Border Background="{Binding Status, Converter={StaticResource StatusToBackground}}"
+                                    CornerRadius="8" Padding="16,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="80"/>
+                                        <ColumnDefinition Width="70"/>
+                                        <ColumnDefinition Width="110"/>
+                                        <ColumnDefinition Width="70"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- File Name -->
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}" FontWeight="Medium" 
+                                                   Foreground="White" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding FilePath}" FontSize="11" 
+                                                   Foreground="#6B7280" TextTrimming="CharacterEllipsis"
+                                                   Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <!-- Key (Completed) -->
+                                    <Border Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Completed}">
+                                        <Border Background="#2D2D44" CornerRadius="6" Padding="10,4">
+                                            <TextBlock Text="{Binding DetectedKey}" FontWeight="Bold" 
+                                                       FontSize="15" Foreground="White"/>
+                                        </Border>
+                                    </Border>
+                                    
+                                    <!-- Loading indicator -->
+                                    <ProgressBar Grid.Column="1" IsIndeterminate="True" 
+                                                 Style="{StaticResource MaterialDesignCircularProgressBar}"
+                                                 Width="24" Height="24"
+                                                 Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Analyzing}"/>
+                                    
+                                    <!-- Pending indicator -->
+                                    <materialDesign:PackIcon Grid.Column="1" Kind="Clock" 
+                                                             Width="24" Height="24" Foreground="#6B7280"
+                                                             HorizontalAlignment="Center"
+                                                             Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Pending}"/>
+                                    
+                                    <!-- Error indicator -->
+                                    <materialDesign:PackIcon Grid.Column="1" Kind="AlertCircle" 
+                                                             Width="24" Height="24" Foreground="#EF4444"
+                                                             HorizontalAlignment="Center"
+                                                             Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Error}"
+                                                             ToolTip="{Binding ErrorMessage}"/>
+
+                                    <!-- Camelot Key -->
+                                    <Border Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Completed}">
+                                        <Border Background="{Binding CamelotKey, Converter={StaticResource CamelotToColor}}" 
+                                                CornerRadius="6" Padding="10,4">
+                                            <TextBlock Text="{Binding CamelotKey}" FontWeight="Bold" 
+                                                       FontSize="13" Foreground="White"/>
+                                        </Border>
+                                    </Border>
+
+                                    <!-- Mode Badge -->
+                                    <Border Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Background="{Binding Mode, Converter={StaticResource ModeToColor}}"
+                                            CornerRadius="4" Padding="6,2"
+                                            Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Completed}">
+                                        <TextBlock Text="{Binding Mode}" FontSize="10" FontWeight="SemiBold" Foreground="White"/>
+                                    </Border>
+
+                                    <!-- Confidence Bar -->
+                                    <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="4,0"
+                                          Visibility="{Binding Status, Converter={StaticResource StatusToVisibility}, ConverterParameter=Completed}">
+                                        <Grid>
+                                            <Border Background="#374151" CornerRadius="3" Height="6"/>
+                                            <Border Background="{Binding Confidence, Converter={StaticResource ConfidenceToColor}}" 
+                                                    CornerRadius="3" Height="6" HorizontalAlignment="Left"
+                                                    Width="{Binding Confidence, Converter={StaticResource ConfidenceToWidth}, ConverterParameter=100}"/>
+                                        </Grid>
+                                        <TextBlock Text="{Binding ConfidencePercent}" FontSize="10" 
+                                                   Foreground="#9CA3AF" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                    </StackPanel>
+
+                                    <!-- Duration -->
+                                    <TextBlock Grid.Column="5" Text="{Binding Duration}" 
+                                               Foreground="#9CA3AF" FontSize="12"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Grid>
+
+        <!-- Footer / Status Bar -->
+        <Border Grid.Row="3" Background="#1A1A2E" Padding="24,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Status Message -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <materialDesign:PackIcon Kind="InformationOutline" Foreground="#6B7280" 
+                                              VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="#9CA3AF"/>
+                </StackPanel>
+
+                <!-- Progress Bar -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0"
+                            Visibility="{Binding IsProcessing, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding ProcessedCount}" Foreground="#9CA3AF"/>
+                    <TextBlock Text=" / " Foreground="#6B7280"/>
+                    <TextBlock Text="{Binding TotalCount}" Foreground="#9CA3AF"/>
+                    <ProgressBar Value="{Binding Progress}" Minimum="0" Maximum="100" 
+                                 Width="150" Height="4" Margin="16,0,0,0"
+                                 Style="{StaticResource MaterialDesignLinearProgressBar}"/>
+                </StackPanel>
+
+                <!-- Action Buttons -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Style="{StaticResource MaterialDesignFlatButton}"
+                            Command="{Binding ExportToCsvCommand}"
+                            Foreground="#9CA3AF" Padding="8,4"
+                            ToolTip="Export results to CSV">
+                        <StackPanel Orientation="Horizontal">
+                            <materialDesign:PackIcon Kind="Export" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                            <TextBlock Text="Export"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignFlatButton}"
+                            Command="{Binding RemoveSelectedCommand}"
+                            Foreground="#9CA3AF" Padding="8,4"
+                            ToolTip="Remove selected file">
+                        <materialDesign:PackIcon Kind="Delete"/>
+                    </Button>
+                    <Button Style="{StaticResource MaterialDesignFlatButton}"
+                            Command="{Binding ClearAllCommand}"
+                            Foreground="#9CA3AF" Padding="8,4"
+                            ToolTip="Clear all files">
+                        <materialDesign:PackIcon Kind="DeleteSweep"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
