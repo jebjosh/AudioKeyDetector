@@ -1,6 +1,6 @@
 # Audio Key Detector
 
-A modern WPF application for detecting musical keys in audio files using digital signal processing. Features batch processing, drag-and-drop support, and a beautiful dark-themed UI.
+A modern WPF application for detecting musical keys in audio files using advanced signal processing. Features batch processing, drag-and-drop support, and a beautiful dark-themed UI.
 
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
 ![WPF](https://img.shields.io/badge/WPF-Windows-blue)
@@ -8,13 +8,14 @@ A modern WPF application for detecting musical keys in audio files using digital
 
 ## Features
 
-- 🎵 **Automatic Key Detection** - Uses the Krumhansl-Schmuckler algorithm
+- 🎵 **Advanced HPCP Algorithm** - Harmonic Pitch Class Profile for better accuracy
 - 📁 **Batch Processing** - Analyze hundreds of files at once
 - 🎯 **Drag & Drop** - Simply drop files or folders onto the window
 - 🎨 **Modern UI** - Material Design dark theme
 - 🎹 **Camelot Wheel** - Shows DJ-friendly key notation
 - 📊 **Confidence Scores** - Know how reliable each detection is
 - 💾 **CSV Export** - Export results for use in other applications
+- 🪟 **Pure Windows/.NET** - No Python or external dependencies required
 
 ## Supported Formats
 
@@ -22,15 +23,64 @@ A modern WPF application for detecting musical keys in audio files using digital
 
 ---
 
-## Algorithm Deep Dive
+## 🚀 Quick Start
 
-### Overview: How Key Detection Works
+```bash
+cd AudioKeyDetector
+dotnet restore
+dotnet run --project AudioKeyDetector
+```
 
-Detecting the musical key of a song involves several signal processing steps:
+That's it! No Python, no external tools - just .NET 8.
+
+---
+
+## Algorithm Comparison
+
+| Algorithm | Method | Best For |
+|-----------|--------|----------|
+| **HPCP Ensemble (Best)** | Spectral peaks + 4 profile voting | All genres |
+| **HPCP EDM** | HPCP with EDM-optimized profiles | Electronic/Dance |
+| Temperley | Chroma correlation | Pop/Rock |
+| Albrecht-Shanahan | Bach chorale profiles | Classical |
+| Bellman-Budge | Statistical profiles | Traditional Western |
+| Harmonic Template | Harmonic series based | Clear harmonic content |
+| Simple Pitch | Binary scale matching | Strongly diatonic |
+
+---
+
+## Why HPCP is Better Than Basic Chroma
+
+The **HPCP (Harmonic Pitch Class Profile)** algorithm is significantly more accurate than simple chroma-based methods:
+
+### Basic Chroma Problems:
+- Uses raw FFT bin magnitudes → noisy
+- Percussion bleeds into pitch detection
+- Octave errors are common
+- Single profile matching → genre-dependent
+
+### HPCP Improvements:
+1. **Spectral Peak Detection** - Only considers actual pitched content, ignoring noise
+2. **Parabolic Interpolation** - Sub-bin frequency accuracy
+3. **Harmonic Weighting** - Reduces octave errors by considering sub-harmonics
+4. **Multi-Profile Ensemble** - Votes across 4 different key profiles:
+   - Temperley (pop/rock)
+   - Krumhansl (cognitive/general)
+   - EDM (electronic)
+   - Sha'ath (electronic)
+
+### The Math Behind HPCP:
 
 ```
-Audio File → Load & Preprocess → FFT (Spectral Analysis) → Chroma Extraction → Key Correlation → Result
+Audio → FFT (8192 samples) → Peak Detection → Frequency → Pitch Class → Profile Correlation → Vote
 ```
+
+1. **Peak Detection**: Find local maxima in spectrum above threshold
+2. **Parabolic Interpolation**: `p = 0.5 * (α - γ) / (α - 2β + γ)` for sub-bin accuracy
+3. **Frequency to Pitch Class**: `PC = (12 * log₂(f/440) + 69 + 3) mod 12`
+4. **Harmonic Weighting**: Sub-harmonics contribute with decay factor 0.6^n
+5. **Correlation**: Pearson correlation against each rotated key profile
+6. **Ensemble**: Majority vote across all profiles, ties broken by correlation strength
 
 ### Step 1: Audio Loading & Preprocessing
 

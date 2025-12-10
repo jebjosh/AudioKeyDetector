@@ -16,6 +16,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly AudioLoaderService _audioLoader;
     private readonly KeyDetectionService _keyDetector;
+    private readonly HpcpKeyDetectionService _hpcpKeyDetector;
     private CancellationTokenSource? _cancellationTokenSource;
 
     #region Observable Properties
@@ -79,8 +80,8 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     public ObservableCollection<AlgorithmOption> AvailableAlgorithms { get; } = new()
     {
-        new AlgorithmOption(KeyDetectionAlgorithm.EdmOptimized, "EDM Optimized", "Best for electronic/dance music"),
-        new AlgorithmOption(KeyDetectionAlgorithm.KrumhanslSchmuckler, "Ensemble (All)", "Combines all algorithms via voting"),
+        new AlgorithmOption(KeyDetectionAlgorithm.EdmOptimized, "HPCP Ensemble (Best)", "Spectral peaks + multi-profile voting"),
+        new AlgorithmOption(KeyDetectionAlgorithm.KrumhanslSchmuckler, "HPCP EDM", "Optimized for electronic music"),
         new AlgorithmOption(KeyDetectionAlgorithm.Temperley, "Temperley", "Good for pop/rock music"),
         new AlgorithmOption(KeyDetectionAlgorithm.AlbrechtShanahan, "Albrecht-Shanahan", "Best for classical music"),
         new AlgorithmOption(KeyDetectionAlgorithm.BellmanBudge, "Bellman-Budge", "Traditional Western music"),
@@ -94,6 +95,7 @@ public partial class MainViewModel : ObservableObject
     {
         _audioLoader = new AudioLoaderService();
         _keyDetector = new KeyDetectionService();
+        _hpcpKeyDetector = new HpcpKeyDetectionService();
     }
 
     #region Commands
@@ -390,8 +392,20 @@ public partial class MainViewModel : ObservableObject
 
             file.Duration = AudioLoaderService.FormatDuration(loadResult.Duration);
 
-            // Detect key using selected algorithm
-            var keyResult = _keyDetector.DetectKey(loadResult.Samples, loadResult.SampleRate, SelectedAlgorithm);
+            KeyDetectionService.KeyDetectionResult keyResult;
+
+            // Use HPCP for the "best" algorithms, fallback to basic for others
+            if (SelectedAlgorithm == KeyDetectionAlgorithm.EdmOptimized || 
+                SelectedAlgorithm == KeyDetectionAlgorithm.KrumhanslSchmuckler)
+            {
+                // Use advanced HPCP-based detection
+                keyResult = _hpcpKeyDetector.DetectKey(loadResult.Samples, loadResult.SampleRate);
+            }
+            else
+            {
+                // Use basic correlation-based detection
+                keyResult = _keyDetector.DetectKey(loadResult.Samples, loadResult.SampleRate, SelectedAlgorithm);
+            }
 
             file.DetectedKey = keyResult.Key;
             file.Mode = keyResult.Mode;
